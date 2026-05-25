@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Call Compliance Monitor | Gnani.ai + Sarvam.ai</title>
+    
+    <!-- TailwindCSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        .loading-spinner {
+            border: 4px solid #f3f4f6;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .drag-active {
+            @apply border-blue-500 bg-blue-50;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .result-pass {
+            @apply border-l-4 border-green-500 bg-green-50;
+        }
+
+        .result-fail {
+            @apply border-l-4 border-red-500 bg-red-50;
+        }
+
+        .api-badge {
+            @apply inline-block px-3 py-1 rounded-full text-sm font-semibold;
+        }
+
+        .api-badge-gnani {
+            @apply bg-orange-100 text-orange-800;
+        }
+
+        .api-badge-sarvam {
+            @apply bg-blue-100 text-blue-800;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-indicator.online {
+            @apply bg-green-500;
+        }
+
+        .status-indicator.offline {
+            @apply bg-red-500;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-50 to-gray-100">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        
+        <!-- Header Section -->
+        <div class="mb-8 text-center">
+            <h1 class="text-4xl font-bold text-gray-900 mb-2">
+                <i class="fas fa-phone text-blue-600"></i> Sales Call Compliance Monitor
+            </h1>
+            <p class="text-gray-600 text-lg">Upload call recordings to detect prohibited language using Gnani.ai or Sarvam.ai</p>
+            <div id="server-status" class="mt-2 text-sm">
+                <span class="status-indicator offline"></span>
+                <span id="status-message" class="text-gray-500">Connecting to server...</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Main Content (Left Side) -->
+            <div class="lg:col-span-2 space-y-6">
+
+                <!-- API Selection Section -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">
+                        <i class="fas fa-cogs text-blue-600"></i> API Selection
+                    </h2>
+
+                    <div class="mb-6">
+                        <label class="block text-sm font-semibold text-gray-700 mb-3">Select Transcription Service</label>
+                        <div class="flex gap-4">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="api-provider" value="gnani" class="w-4 h-4 text-blue-600" checked>
+                                <span class="ml-2 text-gray-700 font-medium">
+                                    <span class="api-badge api-badge-gnani">Gnani.ai (Vachana)</span>
+                                </span>
+                            </label>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="api-provider" value="sarvam" class="w-4 h-4 text-blue-600">
+                                <span class="ml-2 text-gray-700 font-medium">
+                                    <span class="api-badge api-badge-sarvam">Sarvam.ai</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Sarvam Mode Selection -->
+                    <div id="sarvam-mode" class="space-y-4 hidden">
+                        <label class="block text-sm font-semibold text-gray-700">Transcription Mode</label>
+                        <select id="sarvam-mode-select" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="transcribe">Transcribe (Standard transcription)</option>
+                            <option value="translate">Translate (to English)</option>
+                            <option value="translit">Translit (Romanized output)</option>
+                            <option value="codemix">Codemix (English & native script)</option>
+                        </select>
+                        <p class="text-xs text-gray-500"><i class="fas fa-info-circle"></i> Select the output format for Sarvam.ai transcription</p>
+                    </div>
+
+                    <!-- Security Note -->
+                    <div class="bg-green-50 border border-green-200 rounded-lg p-4 mt-4">
+                        <p class="text-sm text-green-800">
+                            <i class="fas fa-lock"></i> <strong>Security:</strong> API keys are stored securely on the backend server in a .env file. Your API keys never reach the frontend.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Language Selection -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">
+                        <i class="fas fa-language text-purple-600"></i> Audio Language
+                    </h2>
+
+                    <label class="block text-sm font-medium text-gray-700 mb-3">Select Language of Audio File</label>
+                    <select id="language-select" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        <option value="auto">Auto-detect (Sarvam only)</option>
+                        <option value="en-IN">English (en-IN)</option>
+                        <option value="hi-IN">Hindi (hi-IN)</option>
+                        <option value="mr-IN">Marathi (mr-IN)</option>
+                        <option value="bn-IN">Bengali (bn-IN)</option>
+                        <option value="ta-IN">Tamil (ta-IN)</option>
+                        <option value="te-IN">Telugu (te-IN)</option>
+                        <option value="gu-IN">Gujarati (gu-IN)</option>
+                        <option value="kn-IN">Kannada (kn-IN)</option>
+                        <option value="ml-IN">Malayalam (ml-IN)</option>
+                    </select>
+                </div>
+
+                <!-- Audio Upload Section -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">
+                        <i class="fas fa-music text-green-600"></i> Upload Audio File
+                    </h2>
+
+                    <div id="drop-zone" class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer transition hover:border-blue-500 hover:bg-blue-50">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-lg font-semibold text-gray-700 mb-2">Drag & drop your audio file here</p>
+                        <p class="text-sm text-gray-500 mb-4">or click to browse</p>
+                        <p class="text-xs text-gray-400">Supported: WAV, MP3, AAC, FLAC, OGG, M4A (Max 25MB)</p>
+                        <input type="file" id="audio-input" accept="audio/*" class="hidden">
+                    </div>
+
+                    <div id="file-info" class="hidden mt-4 p-4 bg-gray-50 rounded-lg">
+                        <p class="text-sm text-gray-700"><strong>File:</strong> <span id="file-name"></span></p>
+                        <p class="text-sm text-gray-700"><strong>Size:</strong> <span id="file-size"></span></p>
+                        <p class="text-sm text-gray-700"><strong>Duration:</strong> <span id="file-duration">Calculating...</span></p>
+                        <button id="clear-file" class="mt-3 text-sm text-red-600 hover:text-red-800 font-medium">
+                            <i class="fas fa-trash"></i> Clear File
+                        </button>
+                    </div>
+
+                    <div id="duration-warning" class="hidden mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <p class="text-sm text-yellow-800">
+                            <i class="fas fa-exclamation-triangle"></i> <strong>Warning:</strong> Audio duration exceeds 60 seconds. 
+                            <span id="duration-warning-text">Gnani.ai (Vachana) has a 60-second limit. Sarvam.ai REST API has a 30-second limit.</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Processing Section -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <button id="transcribe-btn" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3 px-6 rounded-lg transition transform hover:scale-105">
+                        <i class="fas fa-play-circle"></i> Transcribe & Analyze
+                    </button>
+
+                    <div id="processing-status" class="hidden mt-4 p-4 bg-blue-50 rounded-lg">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="loading-spinner"></div>
+                            <span id="status-text" class="text-blue-900 font-medium">Uploading audio...</span>
+                        </div>
+                        <button id="cancel-btn" class="text-sm text-blue-600 hover:text-blue-800 underline">
+                            <i class="fas fa-times-circle"></i> Cancel
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Sidebar - Keyword Configuration -->
+            <div class="space-y-6">
+
+                <div class="bg-white rounded-lg shadow-lg p-6 sticky top-8">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">
+                        <i class="fas fa-exclamation-triangle text-red-600"></i> Red Flag Keywords
+                    </h2>
+
+                    <div class="space-y-4 mb-6">
+                        <!-- English Keywords -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">🇬🇧 English</label>
+                            <textarea id="english-keywords" placeholder="comma,separated,keywords" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm h-24 font-mono"></textarea>
+                        </div>
+
+                        <!-- Hindi Keywords -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">🇮🇳 Hindi (देवनागरी)</label>
+                            <textarea id="hindi-keywords" placeholder="कमा,अलग,कीवर्ड" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm h-24 font-mono" dir="ltr"></textarea>
+                        </div>
+
+                        <!-- Marathi Keywords -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">🇮🇳 Marathi (देवनागरी)</label>
+                            <textarea id="marathi-keywords" placeholder="स्वल्पविराम,वेगळे,मुख्यशब्द" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm h-24 font-mono" dir="ltr"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button id="save-keywords" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-3 py-2 rounded-lg text-sm font-semibold transition">
+                            <i class="fas fa-save"></i> Save Keywords
+                        </button>
+                        <button id="reset-keywords" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white px-3 py-2 rounded-lg text-sm font-semibold transition">
+                            <i class="fas fa-redo"></i> Reset
+                        </button>
+                    </div>
+
+                    <div id="defaults-info" class="mt-4 text-xs text-gray-500 p-3 bg-gray-50 rounded">
+                        <p><strong>Default keywords loaded.</strong> Edit or save your custom keywords.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-section" class="hidden mt-8 space-y-6">
+
+            <div class="bg-white rounded-lg shadow-lg p-6">
+                <h2 class="text-2xl font-bold text-gray-900 mb-4">
+                    <i class="fas fa-chart-bar text-indigo-600"></i> Analysis Results
+                </h2>
+
+                <div class="flex items-center gap-3 mb-6">
+                    <span id="api-used-badge" class="api-badge"></span>
+                    <span id="language-detected" class="text-sm text-gray-600"></span>
+                </div>
+
+                <!-- Verdict Card -->
+                <div id="verdict-card" class="p-6 rounded-lg mb-6">
+                    <div class="flex items-center gap-3 mb-3">
+                        <span id="verdict-icon" class="text-4xl"></span>
+                        <div>
+                            <p id="verdict-text" class="text-2xl font-bold"></p>
+                            <p id="verdict-description" class="text-sm text-gray-600 mt-1"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transcript Display -->
+                <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                    <h3 class="font-semibold text-gray-800 mb-3">📝 Transcribed Text</h3>
+                    <p id="transcript-text" class="text-gray-700 whitespace-pre-wrap text-sm leading-relaxed max-h-48 overflow-y-auto"></p>
+                </div>
+
+                <!-- Keyword Analysis Table -->
+                <div class="mb-6 overflow-x-auto">
+                    <h3 class="font-semibold text-gray-800 mb-3">🔍 Keyword Detection</h3>
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Keyword</th>
+                                <th class="px-4 py-2 text-left font-semibold text-gray-700">Language</th>
+                                <th class="px-4 py-2 text-center font-semibold text-gray-700">Found?</th>
+                                <th class="px-4 py-2 text-center font-semibold text-gray-700">Count</th>
+                            </tr>
+                        </thead>
+                        <tbody id="keyword-results" class="divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Export Options -->
+                <div class="flex gap-3">
+                    <button id="export-json" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold transition">
+                        <i class="fas fa-download"></i> Export JSON
+                    </button>
+                    <button id="export-txt" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold transition">
+                        <i class="fas fa-download"></i> Export Text
+                    </button>
+                    <button id="new-analysis" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-semibold transition">
+                        <i class="fas fa-plus-circle"></i> New Analysis
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        // =====================================================
+        // CONFIGURATION & CONSTANTS
+        // =====================================================
+
+        const API_BASE_URL = 'http://localhost:3000';
+
+        // Default keywords
+        const DEFAULT_KEYWORDS = {
+            english: [
+                "guarantee",
+                "lie",
+                "promise",
+                "free",
+                "limited time"
+            ],
+            hindi: [
+                "झूठ",
+                "वचन",
+                "गारंटी",
+                "मुक्त",
+                "सीमित समय"
+            ],
+            marathi: [
+                "खोट",
+                "वचन",
+                "जमीन",
+                "विनामूल्य",
+                "मर्यादित वेळ"
+            ]
+        };
+
+        // =====================================================
+        // DOM ELEMENTS
+        // =====================================================
+
+        const serverStatus = document.getElementById('server-status');
+        const statusMessage = document.getElementById('status-message');
+        const statusIndicator = document.querySelector('.status-indicator');
+
+        const apiRadios = document.querySelectorAll('input[name="api-provider"]');
+        const sarvamMode = document.getElementById('sarvam-mode');
+        const sarvamModeSelect = document.getElementById('sarvam-mode-select');
+        
+        const languageSelect = document.getElementById('language-select');
+        const dropZone = document.getElementById('drop-zone');
+        const audioInput = document.getElementById('audio-input');
+        const fileInfo = document.getElementById('file-info');
+        const fileNameSpan = document.getElementById('file-name');
+        const fileSizeSpan = document.getElementById('file-size');
+        const fileDurationSpan = document.getElementById('file-duration');
+        const durationWarning = document.getElementById('duration-warning');
+        const clearFileBtn = document.getElementById('clear-file');
+        
+        const englishKeywordsTA = document.getElementById('english-keywords');
+        const hindiKeywordsTA = document.getElementById('hindi-keywords');
+        const marathiKeywordsTA = document.getElementById('marathi-keywords');
+        const saveKeywordsBtn = document.getElementById('save-keywords');
+        const resetKeywordsBtn = document.getElementById('reset-keywords');
+        
+        const transcribeBtn = document.getElementById('transcribe-btn');
+        const processingStatus = document.getElementById('processing-status');
+        const statusText = document.getElementById('status-text');
+        const cancelBtn = document.getElementById('cancel-btn');
+        
+        const resultsSection = document.getElementById('results-section');
+        const apiUsedBadge = document.getElementById('api-used-badge');
+        const languageDetected = document.getElementById('language-detected');
+        const verdictCard = document.getElementById('verdict-card');
+        const verdictIcon = document.getElementById('verdict-icon');
+        const verdictText = document.getElementById('verdict-text');
+        const verdictDescription = document.getElementById('verdict-description');
+        const transcriptText = document.getElementById('transcript-text');
+        const keywordResults = document.getElementById('keyword-results');
+        
+        const exportJsonBtn = document.getElementById('export-json');
+        const exportTxtBtn = document.getElementById('export-txt');
+        const newAnalysisBtn = document.getElementById('new-analysis');
+
+        // =====================================================
+        // STATE MANAGEMENT
+        // =====================================================
+
+        let currentAudioFile = null;
+        let currentAudioDuration = 0;
+        let abortController = null;
+
+        // =====================================================
+        // INITIALIZATION
+        // =====================================================
+
+        document.addEventListener('DOMContentLoaded', function() {
+            checkServerHealth();
+            loadKeywordsFromStorage();
+            setupEventListeners();
+        });
+
+        // =====================================================
+        // SERVER HEALTH CHECK
+        // =====================================================
+
+        async function checkServerHealth() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    statusIndicator.classList.remove('offline');
+                    statusIndicator.classList.add('online');
+                    statusMessage.textContent = '✅ Server connected';
+                    statusMessage.className = 'text-green-600 font-medium';
+                    transcribeBtn.disabled = false;
+                    
+                    // Check which APIs are configured
+                    if (!data.sarvamConfigured) {
+                        console.warn('⚠️ Sarvam.ai API not configured in .env');
+                    }
+                    if (!data.gnaniConfigured) {
+                        console.warn('⚠️ Gnani.ai API not configured in .env');
+                    }
+                } else {
+                    setServerOffline('Server error');
+                }
+            } catch (error) {
+                setServerOffline('Cannot connect to server');
+            }
+            
+            // Check again every 30 seconds
+            setTimeout(checkServerHealth, 30000);
+        }
+
+        function setServerOffline(message) {
+            statusIndicator.classList.remove('online');
+            statusIndicator.classList.add('offline');
+            statusMessage.textContent = `❌ ${message}`;
+            statusMessage.className = 'text-red-600 font-medium';
+            transcribeBtn.disabled = true;
+        }
+
+        // =====================================================
+        // EVENT LISTENERS
+        // =====================================================
+
+        function setupEventListeners() {
+            // API Selection
+            apiRadios.forEach(radio => {
+                radio.addEventListener('change', function() {
+                    const selectedApi = this.value;
+                    sarvamMode.classList.toggle('hidden', selectedApi !== 'sarvam');
+                    localStorage.setItem('selectedApi', selectedApi);
+                });
+            });
+
+            // File Upload
+            dropZone.addEventListener('click', () => audioInput.click());
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('drag-active');
+            });
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('drag-active');
+            });
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-active');
+                handleFileSelect(e.dataTransfer.files[0]);
+            });
+
+            audioInput.addEventListener('change', (e) => {
+                handleFileSelect(e.target.files[0]);
+            });
+
+            clearFileBtn.addEventListener('click', clearFile);
+
+            // Keywords
+            saveKeywordsBtn.addEventListener('click', saveKeywords);
+            resetKeywordsBtn.addEventListener('click', resetKeywords);
+
+            // Transcription
+            transcribeBtn.addEventListener('click', startTranscription);
+            cancelBtn.addEventListener('click', cancelTranscription);
+
+            // Export
+            exportJsonBtn.addEventListener('click', exportAsJSON);
+            exportTxtBtn.addEventListener('click', exportAsText);
+            newAnalysisBtn.addEventListener('click', resetAnalysis);
+
+            // Load last used API and language
+            const lastApi = localStorage.getItem('selectedApi') || 'gnani';
+            document.querySelector(`input[name="api-provider"][value="${lastApi}"]`).checked = true;
+            sarvamMode.classList.toggle('hidden', lastApi !== 'sarvam');
+
+            languageSelect.value = localStorage.getItem('lastUsedLanguage') || 'en-IN';
+            sarvamModeSelect.value = localStorage.getItem('sarvamMode') || 'transcribe';
+        }
+
+        // =====================================================
+        // STORAGE FUNCTIONS
+        // =====================================================
+
+        function loadKeywordsFromStorage() {
+            englishKeywordsTA.value = localStorage.getItem('englishKeywords') || DEFAULT_KEYWORDS.english.join(', ');
+            hindiKeywordsTA.value = localStorage.getItem('hindiKeywords') || DEFAULT_KEYWORDS.hindi.join(', ');
+            marathiKeywordsTA.value = localStorage.getItem('marathiKeywords') || DEFAULT_KEYWORDS.marathi.join(', ');
+        }
+
+        function saveKeywords() {
+            localStorage.setItem('englishKeywords', englishKeywordsTA.value);
+            localStorage.setItem('hindiKeywords', hindiKeywordsTA.value);
+            localStorage.setItem('marathiKeywords', marathiKeywordsTA.value);
+            
+            alert('Keywords saved successfully!');
+        }
+
+        function resetKeywords() {
+            if (confirm('Reset keywords to defaults?')) {
+                englishKeywordsTA.value = DEFAULT_KEYWORDS.english.join(', ');
+                hindiKeywordsTA.value = DEFAULT_KEYWORDS.hindi.join(', ');
+                marathiKeywordsTA.value = DEFAULT_KEYWORDS.marathi.join(', ');
+                saveKeywords();
+            }
+        }
+
+        // =====================================================
+        // FILE HANDLING
+        // =====================================================
+
+        function handleFileSelect(file) {
+            if (!file) return;
+
+            // Validate file type
+            const validTypes = ['audio/wav', 'audio/mpeg', 'audio/aac', 'audio/flac', 'audio/ogg', 'audio/mp4'];
+            if (!validTypes.some(type => file.type.startsWith(type))) {
+                alert('Please upload a valid audio file (WAV, MP3, AAC, FLAC, OGG, M4A)');
+                return;
+            }
+
+            // Validate file size (25MB)
+            if (file.size > 25 * 1024 * 1024) {
+                alert('File size exceeds 25MB limit');
+                return;
+            }
+
+            currentAudioFile = file;
+            fileNameSpan.textContent = file.name;
+            fileSizeSpan.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+            fileInfo.classList.remove('hidden');
+
+            // Estimate duration
+            const audio = new Audio(URL.createObjectURL(file));
+            audio.onloadedmetadata = function() {
+                currentAudioDuration = audio.duration;
+                fileDurationSpan.textContent = formatDuration(audio.duration);
+                
+                // Show warning based on selected API
+                const selectedApi = document.querySelector('input[name="api-provider"]:checked').value;
+                const limit = selectedApi === 'gnani' ? 60 : 30;
+                const warningText = document.getElementById('duration-warning-text');
+                
+                if (audio.duration > limit) {
+                    durationWarning.classList.remove('hidden');
+                    if (selectedApi === 'gnani') {
+                        warningText.textContent = 'Gnani.ai (Vachana) has a 60-second limit.';
+                    } else {
+                        warningText.textContent = 'Sarvam.ai REST API has a 30-second limit. Contact Sarvam support for Batch API access.';
+                    }
+                } else {
+                    durationWarning.classList.add('hidden');
+                }
+            };
+        }
+
+        function clearFile() {
+            currentAudioFile = null;
+            currentAudioDuration = 0;
+            audioInput.value = '';
+            fileInfo.classList.add('hidden');
+            durationWarning.classList.add('hidden');
+        }
+
+        function formatDuration(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // =====================================================
+        // TRANSCRIPTION
+        // =====================================================
+
+        async function startTranscription() {
+            if (!currentAudioFile) {
+                alert('Please select an audio file');
+                return;
+            }
+
+            const selectedApi = document.querySelector('input[name="api-provider"]:checked').value;
+            const language = languageSelect.value;
+
+            localStorage.setItem('selectedApi', selectedApi);
+            localStorage.setItem('lastUsedLanguage', language);
+
+            if (selectedApi === 'gnani') {
+                if (language === 'auto') {
+                    alert('Auto-detect is only available for Sarvam.ai');
+                    return;
+                }
+                transcribeWithBackend('gnani', language);
+            } else {
+                const mode = sarvamModeSelect.value;
+                localStorage.setItem('sarvamMode', mode);
+                transcribeWithBackend('sarvam', language, mode);
+            }
+        }
+
+        async function transcribeWithBackend(api, language, mode = null) {
+            try {
+                abortController = new AbortController();
+                showProcessingStatus(true);
+                updateStatus('Uploading audio...');
+
+                const formData = new FormData();
+                formData.append('audio', currentAudioFile);
+                formData.append('language_code', language);
+                if (mode) {
+                    formData.append('mode', mode);
+                }
+
+                const endpoint = api === 'gnani' 
+                    ? `${API_BASE_URL}/api/transcribe/gnani`
+                    : `${API_BASE_URL}/api/transcribe/sarvam`;
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData,
+                    signal: abortController.signal
+                });
+
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({}));
+                    throw new Error(error.error || `HTTP ${response.status}`);
+                }
+
+                updateStatus('Processing transcript...');
+                const data = await response.json();
+
+                const result = {
+                    transcript: data.transcript,
+                    api: data.api,
+                    detectedLanguage: data.language_code || language,
+                    confidence: data.language_probability
+                };
+
+                displayResults(result);
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    alert('Error: ' + error.message);
+                }
+            } finally {
+                showProcessingStatus(false);
+            }
+        }
+
+        function updateStatus(message) {
+            statusText.textContent = message;
+        }
+
+        function showProcessingStatus(show) {
+            processingStatus.classList.toggle('hidden', !show);
+            transcribeBtn.disabled = show;
+        }
+
+        function cancelTranscription() {
+            if (abortController) {
+                abortController.abort();
+            }
+            showProcessingStatus(false);
+        }
+
+        // =====================================================
+        // KEYWORD DETECTION
+        // =====================================================
+
+        function detectKeywords(transcript, keywordsByLanguage) {
+            const results = [];
+            const lowerTranscript = transcript.toLowerCase();
+
+            for (const [language, keywordsStr] of Object.entries(keywordsByLanguage)) {
+                const keywords = keywordsStr.split(',').map(k => k.trim()).filter(k => k);
+
+                for (const keyword of keywords) {
+                    // For Indic scripts, do direct match (case-sensitive)
+                    let occurrences = 0;
+                    if (isDevanagari(keyword)) {
+                        occurrences = (transcript.match(new RegExp(escapeRegex(keyword), 'g')) || []).length;
+                    } else {
+                        occurrences = (lowerTranscript.match(new RegExp(escapeRegex(keyword.toLowerCase()), 'g')) || []).length;
+                    }
+
+                    results.push({
+                        keyword: keyword,
+                        language: language.charAt(0).toUpperCase() + language.slice(1),
+                        found: occurrences > 0,
+                        count: occurrences
+                    });
+                }
+            }
+
+            return results;
+        }
+
+        function isDevanagari(text) {
+            return /[\u0900-\u097F]/.test(text);
+        }
+
+        function escapeRegex(text) {
+            return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // =====================================================
+        // RESULTS DISPLAY
+        // =====================================================
+
+        function displayResults(result) {
+            resultsSection.classList.remove('hidden');
+
+            // API Badge
+            const apiName = result.api === 'gnani' ? 'Gnani.ai' : 'Sarvam.ai';
+            const badgeClass = result.api === 'gnani' ? 'api-badge-gnani' : 'api-badge-sarvam';
+            apiUsedBadge.textContent = apiName;
+            apiUsedBadge.className = `api-badge ${badgeClass}`;
+
+            // Language
+            if (result.detectedLanguage) {
+                languageDetected.textContent = `Detected: ${result.detectedLanguage}${result.confidence ? ` (${(result.confidence * 100).toFixed(1)}%)` : ''}`;
+            } else {
+                languageDetected.textContent = '';
+            }
+
+            // Transcript
+            transcriptText.textContent = result.transcript;
+
+            // Keywords
+            const keywordsByLanguage = {
+                english: englishKeywordsTA.value,
+                hindi: hindiKeywordsTA.value,
+                marathi: marathiKeywordsTA.value
+            };
+
+            const detections = detectKeywords(result.transcript, keywordsByLanguage);
+
+            // Populate table
+            keywordResults.innerHTML = '';
+            let redFlagsFound = false;
+
+            detections.forEach(detection => {
+                const row = document.createElement('tr');
+                row.className = detection.found ? 'bg-red-50' : '';
+
+                const statusIcon = detection.found ? '⚠️' : '✅';
+                const statusText = detection.found ? 'Yes' : 'No';
+
+                row.innerHTML = `
+                    <td class="px-4 py-2 text-gray-900 font-mono">${detection.keyword}</td>
+                    <td class="px-4 py-2 text-gray-700">${detection.language}</td>
+                    <td class="px-4 py-2 text-center text-lg">${statusIcon}</td>
+                    <td class="px-4 py-2 text-center font-semibold text-gray-900">${detection.count}</td>
+                `;
+
+                keywordResults.appendChild(row);
+
+                if (detection.found) {
+                    redFlagsFound = true;
+                }
+            });
+
+            // Verdict
+            verdictCard.className = redFlagsFound ? 'p-6 rounded-lg mb-6 result-fail' : 'p-6 rounded-lg mb-6 result-pass';
+            
+            if (redFlagsFound) {
+                verdictIcon.textContent = '🔴';
+                verdictText.textContent = 'FAIL';
+                verdictText.className = 'text-2xl font-bold text-red-700';
+                verdictDescription.textContent = 'Red flag keywords detected. Review required.';
+                verdictDescription.className = 'text-sm text-red-600 mt-1';
+            } else {
+                verdictIcon.textContent = '🟢';
+                verdictText.textContent = 'PASS';
+                verdictText.className = 'text-2xl font-bold text-green-700';
+                verdictDescription.textContent = 'No red flags detected.';
+                verdictDescription.className = 'text-sm text-green-600 mt-1';
+            }
+
+            // Store for export
+            window.lastAnalysisResult = {
+                transcript: result.transcript,
+                api: apiName,
+                detectedLanguage: result.detectedLanguage,
+                detections: detections,
+                verdict: redFlagsFound ? 'FAIL' : 'PASS',
+                timestamp: new Date().toISOString()
+            };
+        }
+
+        // =====================================================
+        // EXPORT FUNCTIONS
+        // =====================================================
+
+        function exportAsJSON() {
+            if (!window.lastAnalysisResult) return;
+
+            const json = JSON.stringify(window.lastAnalysisResult, null, 2);
+            downloadFile(json, `compliance-report-${Date.now()}.json`, 'application/json');
+        }
+
+        function exportAsText() {
+            if (!window.lastAnalysisResult) return;
+
+            const result = window.lastAnalysisResult;
+            let text = 'SALES CALL COMPLIANCE REPORT\n';
+            text += '='.repeat(50) + '\n\n';
+            text += `API Used: ${result.api}\n`;
+            text += `Detected Language: ${result.detectedLanguage || 'N/A'}\n`;
+            text += `Timestamp: ${result.timestamp}\n`;
+            text += `Verdict: ${result.verdict}\n\n`;
+            
+            text += 'TRANSCRIPT:\n';
+            text += '-'.repeat(50) + '\n';
+            text += result.transcript + '\n\n';
+            
+            text += 'KEYWORD ANALYSIS:\n';
+            text += '-'.repeat(50) + '\n';
+            result.detections.forEach(detection => {
+                text += `${detection.keyword} (${detection.language}): ${detection.found ? 'FOUND (' + detection.count + ')' : 'NOT FOUND'}\n`;
+            });
+
+            downloadFile(text, `compliance-report-${Date.now()}.txt`, 'text/plain');
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // =====================================================
+        // RESET
+        // =====================================================
+
+        function resetAnalysis() {
+            resultsSection.classList.add('hidden');
+            clearFile();
+            window.lastAnalysisResult = null;
+        }
+    </script>
+</body>
+</html>
